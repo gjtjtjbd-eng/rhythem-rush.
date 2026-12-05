@@ -1,0 +1,222 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Rhythm Rush</title>
+<style>
+:root{--card:#15152e;--ac:#00e5ff;--ac2:#ff2d95;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#07070f;color:#eef;font-family:system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:none;touch-action:none}
+.scr,.ov{position:fixed;inset:0;overflow:auto;padding:16px;display:none;background:radial-gradient(circle at 50% 0,#1d1245,#07070f 70%);touch-action:pan-y}
+.scr.on,.ov.on{display:block}
+.card{background:var(--card);border-radius:16px;padding:12px;margin:8px 0}
+button{font:inherit;color:inherit;background:#26264e;border:0;border-radius:12px;padding:10px 14px;margin:2px}
+button.p{background:linear-gradient(90deg,var(--ac),var(--ac2));color:#001;font-weight:800}
+button:disabled{opacity:.35}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar{height:8px;background:#242444;border-radius:9px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ac2))}
+.sel{outline:2px solid var(--ac)}.m{color:#8f94b8;font-size:13px}.g{color:var(--ac)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.gr{font-size:96px;font-weight:900;text-align:center;line-height:1}
+#pb{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:8px;z-index:5;display:none;background:#0008}
+#ld{z-index:50;background:#000d;align-items:center;justify-content:center;text-align:center;flex-direction:column}
+#ld.on{display:flex}
+#t{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:99}
+input[type=range]{width:100%}
+</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#07070f"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"></head><body>
+<div id=home class="scr on"></div><div id=shop class=scr></div><div id=quests class=scr></div><div id=map class=scr></div><div id=sett class=scr></div><div id=result class=scr></div>
+<canvas id=c></canvas><button id=pb onclick=doPause()>⏸</button>
+<div id=pause class=ov style="text-align:center;padding-top:28vh;background:#000d;z-index:20"><h1>متوقف مؤقتًا</h1><button class=p onclick=resume()>متابعة</button><br><button onclick=restart()>إعادة</button><button onclick=quit()>خروج</button></div>
+<div id=ld class=ov><div id=lt></div><div class=bar style=width:70%><i id=lb style=width:0></i></div></div>
+<div id=t></div>
+<input id=f type=file accept="audio/*,.mp3,.wav" hidden onchange=addSong(this)>
+<script>
+const $=s=>document.querySelector(s),KEY='rr_save_v1',esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const D=()=>({coins:0,xp:0,lib:[],inv:{b0:1,s0:1,c0:1,f0:1,x0:1},eq:{bg:'b0',shape:'s0',color:'c0',fx:'f0',sfx:'x0',a1:0,a2:0},set:{speed:1,vol:.8,sfx:.6,off:0,vib:1,diff:'easy',song:''},unl:{normal:0,hard:0},stg:0,stats:{plays:0,perf:0,maxc:0,s:0},ach:{},title:'مبتدئ',q:{}});
+let S=D();try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k in o)S[k]=(typeof o[k]=='object'&&!Array.isArray(o[k])&&o[k])?Object.assign(S[k]||{},o[k]):o[k]}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const COL={c0:['#00e5ff','#ff2d95','#ffe600','#39ff88'],c1:['#ff3b1f','#ff9100','#ffd000','#ff4d8d'],c2:['#00b4ff','#00ffd0','#6c63ff','#4dd2ff'],c3:['#ff7ad9','#a78bfa','#7dffb3','#ffd27a']};
+const rg=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
+const CAT={bg:'خلفيات',shape:'أشكال المربعات',color:'ألوان',fx:'تأثيرات الضغط',an:'تحليل متقدم'};
+const IT=[['bg','b0','Nebula (ثابتة)',0,'خلفية ثابتة تتوهج مع الباص'],['bg','b3','Sunset (ثابتة)',100,'غروب ثابت'],['bg','b1','Grid Wave (متحركة)',150,'شبكة متحركة تتفاعل مع الموسيقى'],['bg','b2','Aurora (متحركة)',300,'شفق متحرك'],['bg','b4','Pulse Tunnel (متحركة)',450,'نفق نابض'],
+['shape','s0','معيّن',0,'الشكل الافتراضي'],['shape','s1','سداسي',120,'شكل سداسي'],['shape','s2','شريط ضوئي',200,'شريط ضوئي عريض'],['shape','s3','سهم',250,'رأس سهم'],
+['color','c0','Neon',0,'سماوي/وردي/أصفر/أخضر'],['color','c1','Fire',150,'ألوان النار'],['color','c2','Ocean',150,'ألوان المحيط'],['color','c3','Candy',200,'ألوان حلوى'],
+['fx','f0','حلقة',0,'موجة دائرية'],['fx','f1','شرارات',150,'شرارات متطايرة'],['fx','f2','انفجار',300,'انفجار + وميض'],
+['sfx','x0','Click',0,'نقرة حادة'],['sfx','x1','Drum',100,'طبلة'],['sfx','x2','Chime',100,'رنين'],
+['an','a1','Precision',400,'حساسية أعلى: نوتات أكثر في كل مستوى'],['an','a2','Smart Lanes',350,'توزيع المسارات حسب طبقة الصوت (باص ← حاد)']];
+const NEED=[0,0,0,1,1,1,1,2,2,2],DN=['Easy','Normal','Hard'],DF=['easy','normal','hard'];
+const lvl=()=>Math.floor(Math.sqrt(S.xp/80))+1;
+let AC,G=null,bufs={},tab='bg',LT=0,W=0,H=0,cv=$('#c'),X=cv.getContext('2d'),FD=new Uint8Array(64),tt;
+const ac=()=>AC||(AC=new(window.AudioContext||window.webkitAudioContext)());
+function toast(m){const t=$('#t');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,2400)}
+function loading(m,p){const e=$('#ld');e.classList.toggle('on',!!m);if(m){$('#lt').textContent=m;$('#lb').style.width=(p||0)*100+'%'}}
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function fs(){try{const e=document.documentElement,r=e.requestFullscreen||e.webkitRequestFullscreen;if(r){const p=r.call(e);p&&p.catch&&p.catch(()=>{})}}catch(e){}}
+/* IndexedDB لتخزين ملفات الأغاني محليًا */
+const idb=()=>new Promise((r,j)=>{const q=indexedDB.open('rr',1);q.onupgradeneeded=()=>q.result.createObjectStore('a');q.onsuccess=()=>r(q.result);q.onerror=j});
+const idbSet=async(k,v)=>{const d=await idb();return new Promise((r,j)=>{const t=d.transaction('a','readwrite');t.objectStore('a').put(v,k);t.oncomplete=r;t.onerror=j})};
+const idbGet=async k=>{const d=await idb();return new Promise((r,j)=>{const q=d.transaction('a').objectStore('a').get(k);q.onsuccess=()=>r(q.result);q.onerror=j})};
+const idbDel=async k=>{const d=await idb();d.transaction('a','readwrite').objectStore('a').delete(k)};
+/* ===== تحليل الأغنية (منفصل عن اللعب): طاقة + تدفق طيفي مبسّط، عتبة تكيفية، BPM بالارتباط الذاتي ===== */
+async function analyze(buf,pg){
+const sr=buf.sampleRate,x=buf.getChannelData(0),y=buf.numberOfChannels>1?buf.getChannelData(1):0,H=512,Wn=1024,N=Math.floor((x.length-Wn)/H),E=new Float32Array(N),Z=new Float32Array(N);let pe=0;
+for(let f=0;f<N;f++){let a=0,b=0,z=0,pv=0,o=f*H;for(let i=0;i<Wn;i+=2){let v=x[o+i];if(y)v=(v+y[o+i])*.5;a+=v*v;const d=v-pv;b+=d*d;if((v>0)!=(pv>0))z++;pv=v}
+const e=Math.log(1+80*(Math.sqrt(a/512)+2*Math.sqrt(b/512)));E[f]=f?Math.max(0,e-pe):0;Z[f]=z/512;pe=e;
+if(f%600==0){pg(f/N*.7);await new Promise(r=>setTimeout(r))}}
+const P=new Float64Array(N+1),Q=new Float64Array(N+1);for(let i=0;i<N;i++){P[i+1]=P[i]+E[i];Q[i+1]=Q[i]+E[i]*E[i]}
+const ev=[],w=24;let lt=-1;
+for(let i=2;i<N-2;i++){const lo=Math.max(0,i-w),hi=Math.min(N,i+w+1),n=hi-lo,m=(P[hi]-P[lo])/n,sd=Math.sqrt(Math.max(0,(Q[hi]-Q[lo])/n-m*m)),s=Math.min(12,(E[i]-m)/(sd+1e-4));
+if(s>.4&&E[i]>=E[i-1]&&E[i]>E[i+1]&&E[i]>=E[i-2]){const t=(i*H+Wn*.3)/sr;if(t-lt>.07){ev.push([+t.toFixed(3),+s.toFixed(2),+Z[i].toFixed(3)]);lt=t}}}
+pg(.85);await new Promise(r=>setTimeout(r));
+const mu=P[N]/N,ac=L=>{const l0=Math.floor(L),fr=L-l0;let s=0,c=0;for(let i=0;i+l0+1<N;i++){s+=(E[i]-mu)*((E[i+l0]-mu)*(1-fr)+(E[i+l0+1]-mu)*fr);c++}return c?s/c:0};let best=-1e9,bb=120;for(let bp=70;bp<=180;bp+=.25){const L=60/bp*sr/H,s=ac(L)+.5*ac(L*2);if(s>best){best=s;bb=bp}}
+return{ev,bpm:Math.round(bb),dur:buf.duration}}
+/* خريطة الإيقاع حسب الصعوبة */
+function chart(m,diff){const tr=TR(),lead=tr*.3,[fl,gap,cap,mc]={easy:[1.4,.55,3,3],normal:[1,.4,5,4],hard:[.8,.22,8,5]}[diff],f2=fl*(S.eq.a1?.75:1),ev=m.ev,zs=ev.map(e=>e[2]).sort((a,b)=>a-b),q=k=>zs[Math.floor(zs.length*k)]||0,q1=q(.25),q2=q(.5),q3=q(.75),qh=q(.8),ql=q(.35),P=30/m.bpm;
+let cx=0,cy=0;for(const e of ev){if(e[1]<1.5)continue;const a=6.283*e[0]/P;cx+=e[1]*Math.cos(a);cy+=e[1]*Math.sin(a)}
+const ph=Math.atan2(cy,cx),c=[];
+for(const[t,s,z]of ev){if(s<f2||t<lead+.3)continue;let w=s*(1+.35*Math.cos(6.283*t/P-ph));if(z>qh)w*=.6;else if(z<ql)w*=1.25;if(!c.length||t-c[c.length-1].t>1.2)w*=1.3;c.push({t,w,z})}
+const RS=.05,g=Math.round(gap/RS),blk=new Uint8Array(Math.ceil(m.dur/RS)+g+4),cn=new Uint16Array(Math.ceil(m.dur/2)+2),sel=[];
+c.slice().sort((a,b)=>b.w-a.w).forEach(e=>{const i=Math.round(e.t/RS),k=Math.floor(e.t/2);if(blk[i]||cn[k]>=cap)return;cn[k]++;for(let j=Math.max(0,i-g);j<=i+g;j++)blk[j]=1;sel.push(e)});
+sel.sort((a,b)=>a.t-b.t);
+const out=[],rec=[];let j0=0,L=-1,L2=-1,r=7;
+for(const o of sel){while(j0<out.length&&out[j0].b<=o.t-tr)j0++;if(out.length-j0>=mc)continue;
+let l;r=(r*1103515245+12345)&0x7fffffff;if(S.eq.a2){l=o.z<q1?0:o.z<q2?1:o.z<q3?2:3;if(l==L&&l==L2)l=(l+1+(r>>12)%3)&3}
+else{const k6=[0,0,0,0];rec.slice(-6).forEach(x=>k6[x]++);let bs=9;l=0;for(let k=0;k<4;k++){const kk=(k+(r>>8))&3;if(kk!=L&&k6[kk]<bs){bs=k6[kk];l=kk}}}
+rec.push(l);L2=L;L=l;out.push({t:o.t-lead,b:o.t,l,d:0})}
+return out}
+function chartOld(m,diff){const[ms0,gap]={easy:[1.6,.5],normal:[1.05,.3],hard:[.55,.17]}[diff],ms=ms0*(S.eq.a1?.7:1),zs=m.ev.map(e=>e[2]).sort((a,b)=>a-b),q=k=>zs[Math.floor(zs.length*k)]||0,q1=q(.25),q2=q(.5),q3=q(.75),out=[];let last=-9,L=-1,r=7;
+for(const[t,s,z]of m.ev){if(s<ms||t-last<gap||t<.3)continue;let l;
+if(S.eq.a2)l=z<q1?0:z<q2?1:z<q3?2:3;else{r=(r*1103515245+12345)&0x7fffffff;l=(r>>8)&3;if(l==L)l=(l+1+(r>>12)%3)&3}
+out.push({t,l,d:0});if(diff=='hard'&&s>ms*3.2)out.push({t,l:(l+2)&3,d:0});last=t;L=l}
+return out}
+/* ===== الشاشات ===== */
+const R={home:rHome,shop:rShop,quests:rQuests,map:rMap,sett:rSett};
+function show(id){document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id==id));cv.style.display=id=='game'?'block':'none';$('#pb').style.display=id=='game'?'block':'none';R[id]&&R[id]()}
+function rHome(){ensureQ();const L=lvl(),a=80*(L-1)**2,b=80*L*L,pc=Math.max(0,(S.xp-a)/(b-a)*100),sg=S.lib.find(s=>s.id==S.set.song);
+$('#home').innerHTML=`<div class=row><h1 style="flex:1;margin:0">Rhythm <span class=g>Rush</span></h1><button onclick=fs()>⛶</button></div>
+<div class=card><div class=row><b>المستوى ${L}</b><span class=m>${esc(S.title)}</span><span style="margin-inline-start:auto">🪙 ${S.coins}</span></div><div class=bar><i style="width:${pc}%"></i></div><span class=m>${S.xp} XP</span></div>
+<div class=card><div class=row><b style=flex:1>أغنياتي</b><button class=p onclick="$('#f').click()">+ إضافة أغنية (MP3/WAV)</button></div>`+
+(S.lib.length?S.lib.map(s=>`<div class="card row ${S.set.song==s.id?'sel':''}" onclick="pick('${s.id}')"><span style=flex:1>🎵 ${esc(s.name)}<br><span class=m>${s.bpm} BPM · ${fmt(s.dur)}</span></span><button onclick="event.stopPropagation();del('${s.id}')">🗑</button></div>`).join(''):'<p class=m>أضف أغنية من ملفات جهازك ليتم تحليلها وبناء خريطة الإيقاع تلقائيًا.</p>')+`</div>
+<div class=card><b>الصعوبة</b><div class=row>${DF.map((d,i)=>`<button class="${S.set.diff==d?'p':''}" onclick="ds('${d}')">${DN[i]}</button>`).join('')}</div></div>
+<button class=p style="width:100%;font-size:22px;padding:16px" onclick=play()>▶ ابدأ اللعب</button>
+<div class=row style="margin-top:10px"><button onclick="show('shop')">🛒 المتجر</button><button onclick="show('sett')">⚙ الإعدادات</button></div>`}
+function pick(id){S.set.song=id;save();rHome()}
+function ds(d){S.set.diff=d;save();rHome()}
+function del(id){S.lib=S.lib.filter(s=>s.id!=id);localStorage.removeItem('rr_m_'+id);idbDel(id).catch(()=>{});delete bufs[id];if(S.set.song==id)S.set.song=S.lib[0]?S.lib[0].id:'';save();rHome()}
+async function addSong(inp){const f=inp.files[0];inp.value='';if(!f)return;const id=f.size+'_'+f.lastModified;
+if(S.lib.find(s=>s.id==id)){pick(id);return toast('الأغنية موجودة بالفعل')}
+loading('قراءة الملف…',.02);
+try{const ab=await f.arrayBuffer();const copy=ab.slice(0);const buf=await ac().decodeAudioData(ab);loading('تحليل الإيقاع…',.05);
+const m=await analyze(buf,p=>loading('تحليل الإيقاع…',p));
+if(m.ev.length<8)throw new Error('few');
+localStorage.setItem('rr_m_'+id,JSON.stringify(m));try{await idbSet(id,copy)}catch(e){}
+bufs={};bufs[id]=buf;S.lib.push({id,name:f.name.replace(/\.[^.]+$/,''),bpm:m.bpm,dur:m.dur});S.set.song=id;save();loading(0);rHome();toast('تم التحليل: '+m.bpm+' BPM · '+m.ev.length+' ضربة')}
+catch(e){loading(0);toast('تعذّر تحليل الملف. جرّب MP3 أو WAV آخر')}}
+/* المتجر */
+function rShop(){let h=`<h2>🛒 المتجر <span class=g>🪙 ${S.coins}</span></h2><div class=row>`+Object.keys(CAT).map(k=>`<button class="${k==tab?'p':''}" onclick="tab='${k}';rShop()">${CAT[k]}</button>`).join('')+'</div><div class=grid>';
+IT.filter(i=>i[0]==tab).forEach(([c,id,n,p,d])=>{const own=S.inv[id],on=c=='an'?S.eq[id]:S.eq[c]==id;
+h+=`<div class="card ${on?'sel':''}"><b>${n}</b><div class=m>${d}</div>`+(own?`<button onclick="eqp('${c}','${id}')">${on?(c=='an'?'إيقاف':'مُفعّل ✓'):(c=='an'?'تفعيل':'استخدام')}</button>`:`<button class=p ${S.coins<p?'disabled':''} onclick="buy('${id}')">شراء 🪙${p}</button>`)+'</div>'});
+$('#shop').innerHTML=h+'</div><br><button class=p onclick="show(\'home\')">رجوع</button>'}
+function buy(id){const i=IT.find(x=>x[1]==id);if(!i||S.inv[id]||S.coins<i[3])return;S.coins-=i[3];S.inv[id]=1;eqp(i[0],id,1);const a=chk();if(a.length){S.coins+=80*a.length;toast('إنجاز جديد: '+a[0]+' (+80 🪙)')}save();rShop()}
+function eqp(c,id,k){if(c=='an')S.eq[id]=k?1:S.eq[id]?0:1;else S.eq[c]=id;save();rShop()}
+/* خريطة المراحل */
+function rMap(){let h='<h2>🗺 خريطة المراحل</h2>';for(let i=0;i<10;i++)h+=`<div class="card ${i==S.stg?'sel':''}" style="margin-inline-start:${i%2?40:0}px;opacity:${i>S.stg?.5:1}"><b>${i<S.stg?'✓':i==S.stg?'▶':'🔒'} المرحلة ${i+1}</b><div class=m>دقة ≥ ${50+i*4}% على ${DN[NEED[i]]} · مكافأة 🪙${60*(i+1)}</div></div>`;
+$('#map').innerHTML=h+'<button class=p onclick="show(\'home\')">العب الآن</button>'}
+/* التحديات والإنجازات */
+const QN={plays:'أنهِ {} أغاني',perf:'احصل على {} Perfect',combo:'حقق كومبو {}',coins:'اجمع {} Beat Coins'};
+function ensureQ(){const d=new Date().toDateString(),w=Math.floor(Date.now()/604800000);if(S.q.dk!=d){S.q.dk=d;S.q.d=[{k:'plays',g:2,r:60},{k:'perf',g:40,r:70},{k:'combo',g:30,r:80}].map(q=>({...q,p:0,c:0}))}
+if(S.q.wk!=w){S.q.wk=w;S.q.w=[{k:'plays',g:10,r:200},{k:'perf',g:300,r:250},{k:'coins',g:600,r:300}].map(q=>({...q,p:0,c:0}))}}
+function pq(k,v){[...S.q.d,...S.q.w].forEach(q=>{if(q.k==k)q.p=k=='combo'?Math.max(q.p,v):q.p+v})}
+function claim(t,i){const q=S.q[t][i];if(q.p>=q.g&&!q.c){q.c=1;S.coins+=q.r;S.xp+=q.r;save();rQuests();toast('+'+q.r+' 🪙')}}
+const AL=[['a1','عازف مبتدئ','أنهِ أغنية',()=>S.stats.plays>=1],['a2','صائد الإيقاع','100 Perfect',()=>S.stats.perf>=100],['a3','ملك الكومبو','كومبو 50',()=>S.stats.maxc>=50],['a4','نجم صاعد','المستوى 5',()=>lvl()>=5],['a5','أنيق','اشترِ 3 عناصر',()=>Object.keys(S.inv).length>=8],['a6','مستكشف','أنهِ 5 مراحل',()=>S.stg>=5],['a7','أسطورة Rush','أنهِ كل المراحل',()=>S.stg>=10],['a8','كمال','احصل على تقييم S',()=>S.stats.s>=1]];
+function chk(){const n=[];AL.forEach(a=>{if(!S.ach[a[0]]&&a[3]()){S.ach[a[0]]=1;n.push(a[1])}});return n}
+function rQuests(){ensureQ();const ql=(a,t)=>a.map((q,i)=>`<div class=card><div class=row><span style=flex:1>${QN[q.k].replace('{}',q.g)}</span><span class=m>${Math.min(q.p,q.g)}/${q.g}</span></div><div class=bar><i style="width:${Math.min(100,q.p/q.g*100)}%"></i></div><button ${q.c||q.p<q.g?'disabled':''} onclick="claim('${t}',${i})">${q.c?'تم الاستلام':'استلم 🪙'+q.r}</button></div>`).join('');
+$('#quests').innerHTML=`<h2>🎯 التحديات</h2><b>يومية</b>${ql(S.q.d,'d')}<b>أسبوعية</b>${ql(S.q.w,'w')}<h2>🏆 الإنجازات والألقاب</h2>`+AL.map(a=>`<div class="card row"><span style=flex:1><b>${a[1]}</b><br><span class=m>${a[2]}</span></span>${S.ach[a[0]]?`<button class="${S.title==a[1]?'p':''}" onclick="S.title='${a[1]}';save();rQuests()">${S.title==a[1]?'اللقب الحالي':'تعيين اللقب'}</button>`:'🔒'}</div>`).join('')+'<br><button class=p onclick="show(\'home\')">رجوع</button>'}
+/* الإعدادات */
+function rSett(){const r=(k,l,a,b,s)=>`<div class=card><div class=row><span style=flex:1>${l}</span><b id=v_${k}>${S.set[k]}</b></div><input type=range min=${a} max=${b} step=${s} value=${S.set[k]} oninput="S.set.${k}=+this.value;$('#v_${k}').textContent=this.value;save()"></div>`;
+$('#sett').innerHTML='<h2>⚙ الإعدادات</h2>'+r('speed','سرعة نزول المربعات',.7,2,.1)+r('vol','صوت الموسيقى',0,1,.05)+r('off','معايرة التأخير (ms)',-200,200,10)+`<div class=card><label><input type=checkbox ${S.set.vib?'checked':''} onchange="S.set.vib=+this.checked;save()"> اهتزاز</label></div><div class=row><button onclick=fs()>ملء الشاشة</button><button onclick=rst(this)>مسح كل البيانات</button></div><br><button class=p onclick="show('home')">رجوع</button>`}
+function rst(b){if(b.dataset.c){localStorage.clear();indexedDB.deleteDatabase('rr');location.reload()}else{b.dataset.c=1;b.textContent='اضغط مجددًا للتأكيد'}}
+/* ===== اللعب ===== */
+async function play(){const id=S.set.song,sg=S.lib.find(s=>s.id==id);if(!sg)return toast('أضف أغنية واخترها أولاً');if(G&&!G.over)return;loading('تحميل الأغنية…',.5);
+try{await ac().resume();let b=bufs[id];if(!b){const ab=await idbGet(id);if(!ab)throw 0;b=bufs={};b=bufs[id]=await AC.decodeAudioData(ab.slice(0))}
+const m=JSON.parse(localStorage.getItem('rr_m_'+id)),notes=chart(m,S.set.diff);if(notes.length<5)throw 0;start(b,notes)}
+catch(e){loading(0);toast('تعذّر تحميل الأغنية، أعد إضافتها')}}
+function start(b,notes){const src=AC.createBufferSource(),an=AC.createAnalyser(),gm=AC.createGain();an.fftSize=128;gm.gain.value=S.set.vol;src.buffer=b;src.connect(an);an.connect(gm);gm.connect(AC.destination);
+const t0=AC.currentTime+2.2;src.start(t0);G={notes,src,an,t0,dur:b.duration,i:0,score:0,combo:0,max:0,hp:100,perf:0,good:0,miss:0,tap:0,pr:[0,0,0,0],pt:[],rg:[],jt:'',jc:'',jT:0,pop:0,shake:0,flash:0,bass:0,paused:false,over:false};
+show('game');loading(0);fs();rs();LT=performance.now();requestAnimationFrame(loop)}
+const gt=()=>AC.currentTime-G.t0-S.set.off/1000;
+const TR=()=>({easy:1.6,normal:1.3,hard:1.05}[S.set.diff]||1.3)/S.set.speed,NR=()=>Math.min(W/4*.4,H*.11),ny=(n,T,tr)=>-NR()+(T-n.t)/tr*(H+2*NR());
+function rs(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;X.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',rs);
+function jd(t,c){G.jt=t;G.jc=c;G.jT=performance.now()}
+function tap(x,y){if(!G||G.paused||G.over)return;const T=gt();if(T<0)return;const tr=TR(),r=NR(),lw=W/4;let best=null,bd=1e9;
+for(let j=G.i;j<G.notes.length&&G.notes[j].t<=T;j++){const n=G.notes[j];if(n.d||T-n.t>tr)continue;const d=Math.hypot(x-(n.l+.5)*lw,y-ny(n,T,tr));if(d<r*1.5&&d<bd){bd=d;best=n}}
+if(best){const l=best.l,p=Math.abs(T-best.b)<.14;G.pr[l]=1;best.d=p?1:3;G[p?'perf':'good']++;G.combo++;G.max=Math.max(G.max,G.combo);G.score+=Math.round((p?300:100)*(1+Math.min(G.combo,100)/40));G.hp=Math.min(100,G.hp+(p?1:.5));G.pop=1;jd(p?'PERFECT':'GOOD',p?'#ffe600':'#39ff88');
+if([10,25,50,100,200].includes(G.combo)){G.shake=14;G.flash=1;jd('COMBO '+G.combo+'!','#ff2d95')}
+burst(l,(l+.5)*W/4,ny(best,T,tr));if(S.set.vib&&p&&navigator.vibrate)navigator.vibrate(8)}
+else{G.pr[Math.min(3,Math.floor(x/lw))]=.5;G.hp-=4;G.combo=0;G.tap++;jd('✕','#ff4d6d');if(S.set.vib&&navigator.vibrate)navigator.vibrate(30)}}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();tap(e.clientX,e.clientY)});
+
+document.addEventListener('visibilitychange',()=>{if(document.hidden)doPause()});
+function sfx(p){const v=S.set.sfx;if(!v)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime,id=S.eq.sfx;o.type=id=='x1'?'sine':id=='x2'?'triangle':'square';
+o.frequency.setValueAtTime(id=='x1'?180:id=='x2'?(p?1568:1175):(p?1000:700),t);if(id=='x1')o.frequency.exponentialRampToValueAtTime(50,t+.12);
+g.gain.setValueAtTime(v*.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.13)}
+function burst(l,x,y){const c=COL[S.eq.color][l],f=S.eq.fx,tr=[10,25,50,100].filter(v=>G.combo>=v).length,n=(f=='f2'?26:f=='f1'?12:4)+tr*4;
+G.rg.push({x,y,r:10,l:.4,m:.4,c});if(f=='f2'){G.rg.push({x,y,r:0,l:.55,m:.55,c:'#ffffff'});G.flash=Math.max(G.flash,.4)}
+for(let i=0;i<n&&G.pt.length<260;i++){const a=Math.random()*6.28,v=150+Math.random()*(f=='f2'?700:400);G.pt.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-150,l:.5,m:.5,c:i%3?c:'#ffffff',s:f=='f1'?3:6})}}
+function loop(ts){if(!G||G.paused||G.over)return;const dt=Math.min(.05,(ts-LT)/1000||.016);LT=ts;const T=gt();step(T);if(G&&!G.over){draw(T,dt);requestAnimationFrame(loop)}}
+function step(T){const N=G.notes;for(let j=G.i;j<N.length&&N[j].t<T-TR();j++){if(!N[j].d){N[j].d=2;G.miss++;G.combo=0;G.hp-=8;jd('MISS','#ff4d6d');if(S.set.vib&&navigator.vibrate)navigator.vibrate(20)}}
+while(G.i<N.length&&N[G.i].d)G.i++;
+if(G.hp<=0)return finish(true);if(T>G.dur+.3||(G.i>=N.length&&T>N[N.length-1].t+1.2))finish(false)}
+const path=(c,t,x,y,r)=>{c.beginPath();if(t=='s1'){for(let i=0;i<6;i++){const a=i*Math.PI/3;c[i?'lineTo':'moveTo'](x+Math.cos(a)*r,y+Math.sin(a)*r)}}else if(t=='s2'){c.rect(x-r*1.15,y-r*.28,r*2.3,r*.56)}else if(t=='s3'){c.moveTo(x,y+r);c.lineTo(x-r,y-r*.8);c.lineTo(x,y-r*.3);c.lineTo(x+r,y-r*.8)}else{c.moveTo(x,y-r*1.15);c.lineTo(x+r,y);c.lineTo(x,y+r*1.15);c.lineTo(x-r,y)}c.closePath()};
+function bg(c,T,b,cl){const id=S.eq.bg,g=c.createLinearGradient(0,0,0,H);if(id=='b3'){g.addColorStop(0,'#2b0f54');g.addColorStop(.6,'#8a2a6b');g.addColorStop(1,'#ff8a3d')}else{g.addColorStop(0,'#0b0924');g.addColorStop(1,'#050510')}
+c.fillStyle=g;c.fillRect(-20,-20,W+40,H+40);c.globalCompositeOperation='lighter';
+if(id=='b1'){c.strokeStyle=cl[0];c.lineWidth=1.5;for(let k=0;k<14;k++){const u=(k/14+T*.08)%1,y=H*u*u;c.globalAlpha=.1+b*.5*u;c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}for(let k=-6;k<=6;k++){c.globalAlpha=.1+b*.3;c.beginPath();c.moveTo(W/2+k*W*.02,H*.1);c.lineTo(W/2+k*W*.25,H);c.stroke()}}
+else if(id=='b2'){for(let k=0;k<3;k++){c.fillStyle=cl[k];c.globalAlpha=.07+b*.12;c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=W/16)c.lineTo(x,H*(.45+k*.1)+Math.sin(x*.004+T*(.6+k*.3)+k)*H*.12*(1+b));c.lineTo(W,H);c.fill()}}
+else if(id=='b4'){c.strokeStyle=cl[1];for(let k=0;k<9;k++){const u=(k/9+T*.15)%1;c.globalAlpha=(1-u)*.35;c.lineWidth=2+b*8*u;c.beginPath();c.arc(W/2,H*.4,u*Math.max(W,H)*.7,0,7);c.stroke()}}
+else{const r=c.createRadialGradient(W/2,H*.4,0,W/2,H*.4,H*.7);r.addColorStop(0,cl[0]);r.addColorStop(1,rg(cl[0],0));c.globalAlpha=.08+b*.3;c.fillStyle=r;c.fillRect(0,0,W,H)}
+c.globalAlpha=1;c.globalCompositeOperation='source-over';c.fillStyle='rgba(0,0,0,.35)';c.fillRect(-20,-20,W+40,H+40)}
+function draw(T,dt){const c=X,lw=W/4,hy=H,tr=TR(),cl=COL[S.eq.color],sh=S.eq.shape,u=Math.min(W,H)/12,r=NR(),tier=[10,25,50,100].filter(v=>G.combo>=v).length;
+G.an.getByteFrequencyData(FD);let b=0;for(let i=0;i<5;i++)b+=FD[i];G.bass+=(b/1275-G.bass)*.4;b=G.bass;
+c.save();if(G.shake>.5){c.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);G.shake*=.85}
+bg(c,T,b,cl);
+for(let l=0;l<4;l++){const x=l*lw,p=G.pr[l];G.pr[l]*=.9;const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,rg(cl[l],0));g.addColorStop(1,rg(cl[l],.12+p*.35+tier*.04));c.fillStyle=g;c.fillRect(x,0,lw,H);
+c.fillStyle='rgba(255,255,255,.1)';c.fillRect(x,0,1.5,H)}
+c.globalCompositeOperation='lighter';
+if(tier>=2)for(let l=0;l<4;l++){const g=c.createLinearGradient(0,0,0,hy);g.addColorStop(0,rg(cl[l],0));g.addColorStop(1,rg(cl[l],.08+b*.25));c.fillStyle=g;c.fillRect(l*lw+lw*.25,0,lw*.5,hy)}
+if(tier>=3){c.fillStyle=rg(cl[Math.floor(T*2)&3],.04+b*.15);c.fillRect(0,0,W,H)}
+const N=G.notes;for(let j=G.i;j<N.length;j++){const n=N[j];if(n.t>T)break;if(n.d||T-n.t>tr)continue;const y=ny(n,T,tr),x=(n.l+.5)*lw,col=cl[n.l];
+const g=c.createLinearGradient(0,y-hy*.35,0,y);g.addColorStop(0,rg(col,0));g.addColorStop(1,rg(col,.45));c.fillStyle=g;c.fillRect(x-r*.3,y-hy*.35,r*.6,hy*.35);
+c.fillStyle=rg(col,.3);path(c,sh,x,y,r*1.35);c.fill();c.fillStyle=col;path(c,sh,x,y,r);c.fill();c.fillStyle='rgba(255,255,255,.8)';path(c,sh,x,y,r*.45);c.fill()}
+for(let i=G.rg.length-1;i>=0;i--){const q=G.rg[i];q.l-=dt;if(q.l<=0){G.rg.splice(i,1);continue}q.r+=600*dt;c.globalAlpha=q.l/q.m;c.strokeStyle=q.c;c.lineWidth=4;c.beginPath();c.arc(q.x,q.y,q.r,0,7);c.stroke()}
+for(let i=G.pt.length-1;i>=0;i--){const p=G.pt[i];p.l-=dt;if(p.l<=0){G.pt.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;c.globalAlpha=p.l/p.m;c.fillStyle=p.c;c.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s)}
+c.globalAlpha=1;c.globalCompositeOperation='source-over';
+if(G.flash>0){c.fillStyle=`rgba(255,255,255,${G.flash*.2})`;c.fillRect(-20,-20,W+40,H+40);G.flash=Math.max(0,G.flash-dt*2)}
+c.textAlign='center';c.fillStyle='#fff';c.font='800 '+u*.8+'px system-ui';c.fillText(G.score,W/2,u*1.7);
+if(G.combo>=2){G.pop*=.88;c.globalAlpha=.9;c.fillStyle=cl[tier%4];c.font='900 '+u*(1.5+tier*.3)*(1+G.pop*.3)+'px system-ui';c.fillText(G.combo,W/2,H*.38);c.font='700 '+u*.5+'px system-ui';c.fillText('COMBO',W/2,H*.38+u*.7);c.globalAlpha=1}
+const ja=1-(performance.now()-G.jT)/700;if(ja>0&&G.jt){c.globalAlpha=ja;c.fillStyle=G.jc;c.font='800 '+u*.9+'px system-ui';c.fillText(G.jt,W/2,H*.55);c.globalAlpha=1}
+if(T<0){c.fillStyle='#fff';c.font='900 '+u*3+'px system-ui';c.fillText(Math.ceil(-T),W/2,H*.5)}
+c.fillStyle=G.hp>40?'#39ff88':'#ff4d6d';c.fillRect(0,0,W*Math.max(0,G.hp)/100,6);c.fillStyle='rgba(255,255,255,.5)';c.fillRect(0,6,W*Math.max(0,T)/G.dur,2);
+c.restore()}
+function doPause(){if(!G||G.paused||G.over)return;G.paused=true;AC.suspend();$('#pause').classList.add('on')}
+function resume(){$('#pause').classList.remove('on');AC.resume().then(()=>{G.paused=false;LT=performance.now();requestAnimationFrame(loop)})}
+function quit(){$('#pause').classList.remove('on');if(G){try{G.src.stop()}catch(e){}G=null}AC.resume();show('home')}
+function restart(){$('#pause').classList.remove('on');if(G){try{G.src.stop()}catch(e){}G=null}AC.resume().then(play)}
+const GC={S:'#ffe600',A:'#39ff88',B:'#00e5ff',C:'#a78bfa',D:'#ff9100',F:'#ff4d6d'};
+function finish(fail){if(G.over)return;G.over=true;try{G.src.stop()}catch(e){}
+const n=G.notes.length,acc=n?(G.perf+G.good*.6)/n:0,gr=fail?'F':acc>=.95?'S':acc>=.85?'A':acc>=.7?'B':acc>=.5?'C':'D',di=DF.indexOf(S.set.diff);
+const co=Math.round((20+n*.15)*[1,1.5,2.2][di]*{S:1.5,A:1.25,B:1.1,C:1,D:.8,F:.3}[gr]);let xp=Math.round(co*1.4);const rw=[['أداء الأغنية ('+DN[di]+')',co]];
+if(gr=='S'||gr=='A')rw.push(['مكافأة نتيجة ممتازة',Math.round(co*.5)]);if(!fail&&!G.miss&&!G.tap)rw.push(['Full Combo',40]);
+const st=S.stats;if(!fail)st.plays++;st.perf+=G.perf;st.maxc=Math.max(st.maxc,G.max);if(gr=='S')st.s++;
+
+const L0=lvl();S.xp+=xp;const L1=lvl();if(L1>L0)rw.push(['ترقية إلى المستوى '+L1,50*L1]);
+
+const tot=rw.reduce((a,r)=>a+r[1],0);S.coins+=tot;save();
+const sc=(l,v)=>`<div class=card style=text-align:center><div class=m>${l}</div><b style=font-size:22px>${v}</b></div>`;
+$('#result').innerHTML=`<div class=gr style="color:${GC[gr]}">${gr}</div><p class=m style=text-align:center>${fail?'نفدت الصحة — حاول مجددًا':'أحسنت!'}</p><div class=grid>${sc('النقاط',G.score)}${sc('أعلى كومبو',G.max)}${sc('Perfect',G.perf)}${sc('Good',G.good)}${sc('Miss',G.miss+' (+'+G.tap+' ضغطة فارغة)')}${sc('الدقة',Math.round(acc*100)+'%')}</div>
+<div class=card><b>🎁 المكافآت</b>${rw.map(r=>`<div class=row><span style=flex:1>${r[0]}</span><b>+${r[1]} 🪙</b></div>`).join('')}<hr><div class=row><b style=flex:1>المجموع</b><b>+${tot} 🪙 · +${xp} XP</b></div></div>
+<div class=row><button class=p onclick=play()>إعادة</button><button onclick="show('home')">الرئيسية</button><button onclick="show('shop')">المتجر</button></div>`;
+show('result')}
+rHome();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+try{if('serviceWorker' in navigator&&location.protocol!='file:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+</script></body></html>
