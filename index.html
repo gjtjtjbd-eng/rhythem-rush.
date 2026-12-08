@@ -66,15 +66,15 @@ if(f%600==0){pg(f/N*.7);await new Promise(r=>setTimeout(r))}}
 const P=new Float64Array(N+1),Q=new Float64Array(N+1);for(let i=0;i<N;i++){P[i+1]=P[i]+E[i];Q[i+1]=Q[i]+E[i]*E[i]}
 const ev=[],w=24;let lt=-1;
 for(let i=2;i<N-2;i++){const lo=Math.max(0,i-w),hi=Math.min(N,i+w+1),n=hi-lo,m=(P[hi]-P[lo])/n,sd=Math.sqrt(Math.max(0,(Q[hi]-Q[lo])/n-m*m)),s=Math.min(12,(E[i]-m)/(sd+1e-4));
-if(s>.4&&E[i]>=E[i-1]&&E[i]>E[i+1]&&E[i]>=E[i-2]){const t=(i*H+Wn*.3)/sr;if(t-lt>.07){ev.push([+t.toFixed(3),+s.toFixed(2),+Z[i].toFixed(3)]);lt=t}}}
+if(s>.4&&E[i]>=E[i-1]&&E[i]>E[i+1]&&E[i]>=E[i-2]){const t=(i*H+Wn*.73)/sr;if(t-lt>.07){ev.push([+t.toFixed(3),+s.toFixed(2),+Z[i].toFixed(3)]);lt=t}}}
 pg(.85);await new Promise(r=>setTimeout(r));
 const mu=P[N]/N,ac=L=>{const l0=Math.floor(L),fr=L-l0;let s=0,c=0;for(let i=0;i+l0+1<N;i++){s+=(E[i]-mu)*((E[i+l0]-mu)*(1-fr)+(E[i+l0+1]-mu)*fr);c++}return c?s/c:0};let best=-1e9,bb=120;for(let bp=70;bp<=180;bp+=.25){const L=60/bp*sr/H,s=ac(L)+.5*ac(L*2);if(s>best){best=s;bb=bp}}
 return{ev,bpm:Math.round(bb),dur:buf.duration}}
 /* خريطة الإيقاع حسب الصعوبة */
 function chart(m,diff){const tr=TR(),lead=tr*.3,[fl,gap,cap,mc]={easy:[1.4,.55,3,3],normal:[1,.4,5,4],hard:[.8,.22,8,5]}[diff],f2=fl*(S.eq.a1?.75:1),ev=m.ev,zs=ev.map(e=>e[2]).sort((a,b)=>a-b),q=k=>zs[Math.floor(zs.length*k)]||0,q1=q(.25),q2=q(.5),q3=q(.75),qh=q(.8),ql=q(.35),P=30/m.bpm;
 let cx=0,cy=0;for(const e of ev){if(e[1]<1.5)continue;const a=6.283*e[0]/P;cx+=e[1]*Math.cos(a);cy+=e[1]*Math.sin(a)}
-const ph=Math.atan2(cy,cx),c=[];
-for(const[t,s,z]of ev){if(s<f2||t<lead+.3)continue;let w=s*(1+.35*Math.cos(6.283*t/P-ph));if(z>qh)w*=.6;else if(z<ql)w*=1.25;if(!c.length||t-c[c.length-1].t>1.2)w*=1.3;c.push({t,w,z})}
+const ph=Math.atan2(cy,cx),c=[];GRID={P,ph};
+for(const[t,s,z]of ev){if(s<f2||t<lead+.3)continue;let w=s*(1+.6*Math.cos(6.283*t/P-ph));if(z>qh)w*=.6;else if(z<ql)w*=1.25;if(!c.length||t-c[c.length-1].t>1.2)w*=1.3;c.push({t,w,z})}
 const RS=.05,g=Math.round(gap/RS),blk=new Uint8Array(Math.ceil(m.dur/RS)+g+4),cn=new Uint16Array(Math.ceil(m.dur/2)+2),sel=[];
 c.slice().sort((a,b)=>b.w-a.w).forEach(e=>{const i=Math.round(e.t/RS),k=Math.floor(e.t/2);if(blk[i]||cn[k]>=cap)return;cn[k]++;for(let j=Math.max(0,i-g);j<=i+g;j++)blk[j]=1;sel.push(e)});
 sel.sort((a,b)=>a.t-b.t);
@@ -169,7 +169,7 @@ else{const s=oc.createBufferSource(),f=oc.createBiquadFilter(),g=oc.createGain()
 return oc.startRendering()}
 async function getBuf(id){let b=bufs[id];if(b)return b;if(id.startsWith('bi_'))b=await renderBI(bdata(id));else{const ab=await idbGet(id);if(!ab)throw 0;b=await AC.decodeAudioData(ab.slice(0))}bufs={};return bufs[id]=b}
 /* قص الأغنية */
-let TI=null,pv=null;
+let TI=null,pv=null,GRID=null;
 function openTrim(id){const s=song(id),d=sdur(s),T=S.trim[id]||[0,d];TI={id,d};$('#trim').innerHTML=`<h2>✂ قص الأغنية</h2><div class=card><b>${esc(s.name)}</b><div class=row><span style=flex:1>البداية</span><b id=xa>${fmt(T[0])}</b></div><input type=range id=ra min=0 max=${Math.ceil(d)} step=1 value=${Math.floor(T[0])} oninput=tr1()><div class=row><span style=flex:1>النهاية</span><b id=xb>${fmt(T[1])}</b></div><input type=range id=rb min=0 max=${Math.ceil(d)} step=1 value=${Math.ceil(T[1])} oninput=tr1()></div><div class=row><button onclick=prev()>▶ استماع</button><button class=p onclick=trSave()>حفظ</button><button onclick=trSave(1)>الأغنية كاملة</button><button onclick=trClose()>إغلاق</button></div>`;$('#trim').classList.add('on')}
 function tr1(){const m=Math.min(10,TI.d/2);let a=+$('#ra').value,b=+$('#rb').value;if(b-a<m){if(event.target.id=='ra')a=Math.max(0,b-m);else b=Math.min(Math.ceil(TI.d),a+m);$('#ra').value=a;$('#rb').value=b}$('#xa').textContent=fmt(a);$('#xb').textContent=fmt(b)}
 function trSave(full){const a=+$('#ra').value,b=Math.min(+$('#rb').value,TI.d);if(full||(a==0&&b>=TI.d-1))delete S.trim[TI.id];else S.trim[TI.id]=[a,b];save();trClose();rHome()}
@@ -181,9 +181,9 @@ async function play(){const id=S.set.song,sg=song(id);if(!sg)return toast('اخ�
 try{await ac().resume();const m=id.startsWith('bi_')?bdata(id):JSON.parse(localStorage.getItem('rr_m_'+id)),b=await getBuf(id),[ta,tb]=trimOf(id,b.duration),notes=chart(m,S.set.diff).filter(n=>n.t>=ta+.3&&n.b<=tb-.3).map(n=>({...n,t:n.t-ta,b:n.b-ta}));if(notes.length<5)throw 0;start(b,notes,ta,tb)}
 catch(e){loading(0);toast('تعذّر تحميل الأغنية، أعد إضافتها')}}
 function start(b,notes,ta,tb){const src=AC.createBufferSource(),an=AC.createAnalyser(),gm=AC.createGain();an.fftSize=128;gm.gain.value=S.set.vol;src.buffer=b;src.connect(an);an.connect(gm);gm.connect(AC.destination);
-const t0=AC.currentTime+2.2;src.start(t0,ta,tb-ta);G={notes,src,an,t0,dur:tb-ta,i:0,score:0,combo:0,max:0,hp:100,perf:0,good:0,miss:0,tap:0,pr:[0,0,0,0],pt:[],rg:[],jt:'',jc:'',jT:0,pop:0,shake:0,flash:0,bass:0,paused:false,over:false};
+const t0=AC.currentTime+2.2;src.start(t0,ta,tb-ta);G={notes,src,an,t0,dur:tb-ta,ta,i:0,score:0,combo:0,max:0,hp:100,perf:0,good:0,miss:0,tap:0,pr:[0,0,0,0],pt:[],rg:[],jt:'',jc:'',jT:0,pop:0,shake:0,flash:0,bass:0,paused:false,over:false};
 show('game');loading(0);fs();rs();LT=performance.now();requestAnimationFrame(loop)}
-const gt=()=>AC.currentTime-G.t0-S.set.off/1000;
+const gt=()=>AC.currentTime-(AC.outputLatency||AC.baseLatency||0)-G.t0-S.set.off/1000;
 const TR=()=>({easy:1.6,normal:1.3,hard:1.05}[S.set.diff]||1.3)/S.set.speed,NR=()=>Math.min(W/4*.4,H*.11),ny=(n,T,tr)=>-NR()+(T-n.t)/tr*(H+2*NR());
 function rs(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;X.setTransform(d,0,0,d,0,0)}
 addEventListener('resize',rs);
@@ -219,6 +219,7 @@ function draw(T,dt){const c=X,lw=W/4,hy=H,tr=TR(),cl=COL[S.eq.color],sh=S.eq.sha
 G.an.getByteFrequencyData(FD);let b=0;for(let i=0;i<5;i++)b+=FD[i];G.bass+=(b/1275-G.bass)*.4;b=G.bass;
 c.save();if(G.shake>.5){c.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);G.shake*=.85}
 bg(c,T,b,cl);
+if(GRID){c.fillStyle=rg(cl[0],.09*Math.pow(Math.max(0,Math.cos(6.283*(T+G.ta)/GRID.P-GRID.ph)),6));c.fillRect(-20,-20,W+40,H+40)}
 for(let l=0;l<4;l++){const x=l*lw,p=G.pr[l];G.pr[l]*=.9;const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,rg(cl[l],0));g.addColorStop(1,rg(cl[l],.12+p*.35+tier*.04));c.fillStyle=g;c.fillRect(x,0,lw,H);
 c.fillStyle='rgba(255,255,255,.1)';c.fillRect(x,0,1.5,H)}
 c.globalCompositeOperation='lighter';
@@ -226,7 +227,7 @@ if(tier>=2)for(let l=0;l<4;l++){const g=c.createLinearGradient(0,0,0,hy);g.addCo
 if(tier>=3){c.fillStyle=rg(cl[Math.floor(T*2)&3],.04+b*.15);c.fillRect(0,0,W,H)}
 const N=G.notes;for(let j=G.i;j<N.length;j++){const n=N[j];if(n.t>T)break;if(n.d||T-n.t>tr)continue;const y=ny(n,T,tr),x=(n.l+.5)*lw,col=cl[n.l];
 const g=c.createLinearGradient(0,y-hy*.35,0,y);g.addColorStop(0,rg(col,0));g.addColorStop(1,rg(col,.45));c.fillStyle=g;c.fillRect(x-r*.3,y-hy*.35,r*.6,hy*.35);
-c.fillStyle=rg(col,.3);path(c,sh,x,y,r*1.35);c.fill();c.fillStyle=col;path(c,sh,x,y,r);c.fill();c.fillStyle='rgba(255,255,255,.8)';path(c,sh,x,y,r*.45);c.fill()}
+c.fillStyle=rg(col,.3);path(c,sh,x,y,r*1.35);c.fill();c.fillStyle=col;path(c,sh,x,y,r);c.fill();c.fillStyle='rgba(255,255,255,.8)';path(c,sh,x,y,r*.45);c.fill();const kk=(n.b-T)/(n.b-n.t);if(kk>0){c.strokeStyle='rgba(255,255,255,'+(.25+.6*(1-kk))+')';c.lineWidth=3;path(c,sh,x,y,r*(1+kk*1.1));c.stroke()}}
 for(let i=G.rg.length-1;i>=0;i--){const q=G.rg[i];q.l-=dt;if(q.l<=0){G.rg.splice(i,1);continue}q.r+=600*dt;c.globalAlpha=q.l/q.m;c.strokeStyle=q.c;c.lineWidth=4;c.beginPath();c.arc(q.x,q.y,q.r,0,7);c.stroke()}
 for(let i=G.pt.length-1;i>=0;i--){const p=G.pt[i];p.l-=dt;if(p.l<=0){G.pt.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;c.globalAlpha=p.l/p.m;c.fillStyle=p.c;c.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s)}
 c.globalAlpha=1;c.globalCompositeOperation='source-over';
